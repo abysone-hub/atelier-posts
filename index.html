@@ -2838,4 +2838,70 @@ const before=effect;effect=function(t){const m=MINE[S.fx-base];if(m)m[1](t);else
 const g4=gallery;gallery=function(){g4();$("grid").querySelectorAll("h2").forEach(h=>{if(h.firstChild.textContent=="4Editors")h.querySelector("small").textContent="Inspiré des effets de Four Editors"})};
 gallery();}
 </script>
+<script>
+// 4Editors, suite : accroches animées, zoom 3D avec détourage, rotation speed ramp
+{const bufs=[];
+const layer=(n,fn)=>{const c=bufs[n]||(bufs[n]=document.createElement("canvas"));if(c.width!=W||c.height!=H){c.width=W;c.height=H}const keep=ctx;ctx=c.getContext("2d");ctx.clearRect(0,0,W,H);ctx.save();try{fn()}finally{ctx.restore();ctx=keep}return c};
+const rnd=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
+const shot=(i,z=1.04)=>zoomed(i,0,0,W,H,z,0);
+const F=(px,w=600,fam="DM Sans")=>`${w} ${px}px "${fam}",sans-serif`;
+const box=(x,y,w,h,r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()};
+const write=(s,x,y,px,color,max,weight=600,align="center")=>{ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillStyle=color;ctx.font=F(px,weight);ctx.fillText(s,x,y,max)};
+const lines=()=>{const c=items();return c.length?c:["Trop beau !","C'est où ?","Je veux le même","La suite ?"]};
+const avatar=(x,y,r)=>{ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.clip();zoomed(0,x-r,y-r,r*2,r*2,1.25,0);ctx.restore();ctx.lineWidth=7;ctx.strokeStyle="#fff";ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.stroke()};
+const shake=(a,from,to,amp,f=38)=>a>from&&a<to?Math.sin(a*f)*amp*(1-(a-from)/(to-from)):0;
+
+// les quatre accroches ; a = secondes depuis le début
+function question(a){const k=back(a/.45);if(k<=0)return;const w=W*.72,h=330,cy=H*.17;ctx.save();ctx.translate(W/2+shake(a,.4,1.5,18),cy);ctx.rotate(shake(a,1.5,2.9,.07,11));ctx.scale(k,k);ctx.shadowColor="#0008";ctx.shadowBlur=40;ctx.shadowOffsetY=16;box(-w/2,-h/2,w,h,44,"#fff");ctx.shadowColor="transparent";write(S.title||"Pose-moi ta question",0,-20,62,"#111",w-70,800);box(-w/2+40,50,w-80,88,22,"#e6e6ea");write("Réponds ici…",0,95,40,"#8a8a93",w-140,500);avatar(0,-h/2,74);ctx.restore();
+ const L=lines();for(let n=0;n<10;n++){const u=a-1-n*.17;if(u<=0||u>3)continue;const s=L[n%L.length],x=W*(.2+.6*rnd(n+3)),y=H*.28+H*.5*rnd(n+9)+u*u*60,p=back(u/.3);ctx.save();ctx.globalAlpha=clamp((3-u)*2);ctx.translate(x,y);ctx.rotate((rnd(n)-.5)*.2);ctx.scale(p,p);ctx.font=F(42,700);const tw=Math.min(W*.6,ctx.measureText(s).width+56);ctx.shadowColor="#0007";ctx.shadowBlur=18;box(-tw/2,-42,tw,84,42,"#fff");ctx.shadowColor="transparent";write(s,0,2,42,"#111",tw-40,700);ctx.restore()}}
+function notif(a){const k=back(a/.5);if(k<=0)return;const w=W*.84,h=190,y=H*.2-(1-k)*H*.3;ctx.save();ctx.translate(W/2+shake(a,.5,1.2,26,55),y);ctx.shadowColor="#0007";ctx.shadowBlur=34;box(-w/2,-h/2,w,h,56,"#f4f1eef2");ctx.shadowColor="transparent";const g=ctx.createLinearGradient(-w/2+36,56,-w/2+150,-56);g.addColorStop(0,"#ffb13d");g.addColorStop(.5,"#e1306c");g.addColorStop(1,"#6a3bd6");box(-w/2+34,-58,116,116,32,g);ctx.lineWidth=8;ctx.strokeStyle="#fff";ctx.beginPath();ctx.roundRect(-w/2+60,-32,64,64,20);ctx.stroke();ctx.beginPath();ctx.arc(-w/2+92,0,15,0,7);ctx.stroke();
+ write(S.sign||"mon_atelier",-w/2+184,-30,42,"#111",w-340,800,"left");write(S.title||"Tu vas vouloir voir ça",-w/2+184,32,40,"#333",w-220,500,"left");write("maint.",w/2-40,-30,32,"#8a8a8a",140,500,"right");ctx.restore()}
+function crumple(a){const k=back(a/.4);if(k<=0)return;const w=W*.8,h=230,y=H*.2,m=1-ease((a-.15)/.55),step=Math.floor(a*12);ctx.save();ctx.translate(W/2+shake(a,1.3,2,20,48),y);ctx.rotate(Math.sin(step*1.7)*.015+m*.3);ctx.scale(k*(1-m*.35),k*(1-m*.35));
+ const pts=[],nx=8,ny=3;for(let i=0;i<=nx;i++)pts.push([-w/2+w*i/nx,-h/2]);for(let i=1;i<=ny;i++)pts.push([w/2,-h/2+h*i/ny]);for(let i=1;i<=nx;i++)pts.push([w/2-w*i/nx,h/2]);for(let i=1;i<ny;i++)pts.push([-w/2,h/2-h*i/ny]);
+ const P=pts.map(([x,y],n)=>[x+(rnd(n+2)-.5)*(22+m*150),y+(rnd(n+40)-.5)*(22+m*150)]);ctx.beginPath();P.forEach(([x,y],n)=>n?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.shadowColor="#0008";ctx.shadowBlur=30;ctx.shadowOffsetY=14;ctx.fillStyle="#eeeae2";ctx.fill();ctx.shadowColor="transparent";
+ ctx.save();ctx.clip();for(let n=0;n<34;n++){const x=(rnd(n*3)-.5)*w,y=(rnd(n*5)-.5)*h;ctx.fillStyle=n%2?"#00000014":"#ffffff70";ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(rnd(n*7)-.5)*260,y+(rnd(n*11)-.5)*170);ctx.lineTo(x+(rnd(n*13)-.5)*260,y+(rnd(n*17)-.5)*170);ctx.fill()}ctx.restore();
+ avatar(-w/2+112,0,66);write(S.title||"Regarde jusqu'au bout",-w/2+205,-28,48,"#141414",w-245,800,"left");write(S.sub||"Touche pour voir",-w/2+205,40,36,"#666",w-245,500,"left");ctx.restore()}
+function handword(a){const s=(S.title||"Regarde").trim();ctx.save();ctx.font=F(330,400,"Great Vibes");let px=330,w=ctx.measureText(s).width;if(w>W*.84){px*=W*.84/w;ctx.font=F(px,400,"Great Vibes");w=W*.84}const u=clamp(a/1.8),x=(W-w)/2,y=H*.66;
+ ctx.save();ctx.beginPath();ctx.rect(0,y-px,u<1?x+w*u:W,px*2);ctx.clip();ctx.textAlign="left";ctx.textBaseline="middle";ctx.lineJoin="round";ctx.lineWidth=12;ctx.strokeStyle="#ff6a1f";ctx.shadowColor="#0008";ctx.shadowBlur=24;ctx.strokeText(s,x,y);ctx.shadowColor="transparent";ctx.fillStyle="#ff6a1f";ctx.fillText(s,x,y);ctx.restore();
+ if(u>0&&u<1){const tx=x+w*u,ty=y+Math.sin(a*17)*px*.18;ctx.shadowColor="#ff6a1f";ctx.shadowBlur=45;ctx.fillStyle="#ffd0a8";ctx.beginPath();ctx.arc(tx,ty,18,0,7);ctx.fill()}ctx.restore()}
+const HOOKS=[["4E Accroche question",question],["4E Accroche notification",notif],["4E Accroche froissée",crumple],["4E Mot écrit à la main",handword]];
+
+// détourage de la personne sur les photos (modèle MediaPipe hébergé avec l'app, chargé à la première utilisation)
+const cuts=new WeakMap();let seg=null,queue=Promise.resolve(),done=null;
+async function segmenter(){if(seg)return seg;if(!window.SelfieSegmentation)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="seg/selfie_segmentation.js";s.onload=ok;s.onerror=no;document.head.append(s)});
+ const s=new SelfieSegmentation({locateFile:f=>"seg/"+f});s.setOptions({modelSelection:0});s.onResults(r=>done&&done(r));await s.initialize();return seg=s}
+function cutout(m){if(!m||m.tagName=="VIDEO"||!(m.naturalWidth||m.width))return null;if(cuts.has(m))return cuts.get(m);cuts.set(m,null);
+ queue=queue.then(async()=>{const s=await segmenter(),w=m.naturalWidth||m.width,h=m.naturalHeight||m.height,k=Math.min(1,1280/Math.max(w,h)),src=document.createElement("canvas");src.width=w*k;src.height=h*k;src.getContext("2d").drawImage(m,0,0,src.width,src.height);
+  const r=await new Promise((ok,no)=>{done=ok;setTimeout(no,15000);s.send({image:src}).catch(no)});const out=document.createElement("canvas");out.width=src.width;out.height=src.height;const x=out.getContext("2d");x.filter="blur(2px)";x.drawImage(r.segmentationMask,0,0,out.width,out.height);x.filter="none";x.globalCompositeOperation="source-in";x.drawImage(src,0,0);
+  // bords nets, et détourage gardé seulement si le sujet est franc (sinon c'est du décor)
+  const im=x.getImageData(0,0,out.width,out.height),d=im.data;let sure=0,soft=0;for(let p=3;p<d.length;p+=4){const a=d[p];if(a>230)sure++;else if(a>40)soft++;d[p]=a<120?0:a>210?255:(a-120)*2.83}x.putImageData(im,0,0);
+  const part=sure/(out.width*out.height);if(part>.05&&part<.8&&soft<sure*.6)cuts.set(m,out)}).catch(()=>cuts.delete(m));return null}
+const media=i=>{if(photos.length)return photos[i%photos.length];const n=i+5*S.rt;return PICS[((n%PICS.length)+PICS.length)%PICS.length]};
+window.prepareCuts=()=>{photos.forEach(cutout);return queue};window.cutOf=cutout;
+function cover(img,z,dx=0,dy=0,rot=0){const w=img.videoWidth||img.naturalWidth||img.width,h=img.videoHeight||img.naturalHeight||img.height,k=Math.max(W/w,H/h)*z;ctx.save();ctx.translate(W/2+dx,H/2+dy);ctx.rotate(rot);ctx.drawImage(img,-w*k/2,-h*k/2,w*k,h*k);ctx.restore()}
+// courbe « bullet » : départ rapide, ralenti au milieu, sortie rapide
+const bullet=p=>p<.22?.42*ease(p/.22):p<.78?.42+.16*(p-.22)/.56:.58+.42*Math.pow((p-.78)/.22,3);
+
+function zoom3d(i,p,t){const e=p*D,q=bullet(p),m=media(i),cut=cutout(m),fast=Math.max(clamp(1-e/(D*.2)),clamp((p-.8)/.2)),push=i%2?1-q:q;
+ const src=layer(0,()=>{if(cut){ctx.save();cover(m,1.22-.12*push,(q-.5)*-90*(i%2?-1:1));ctx.restore();rect(0,0,W,H,"#00000038");ctx.shadowColor="#000a";ctx.shadowBlur=60;cover(cut,1.02+.34*push,(q-.5)*70*(i%2?-1:1),90*push)}else shot(i,1.04+.4*push)});
+ ctx.drawImage(src,0,0);if(fast>.04)for(let k=1;k<=6;k++){const s=1+k*.038*fast;ctx.save();ctx.globalAlpha=.26;ctx.translate(W/2,H/2);ctx.scale(s,s);ctx.drawImage(src,-W/2,-H/2);ctx.restore()}
+ atext(S.title,W/2,H*.83,W*.84,90,"#fff",t-.6,{mid:1,lines:2})}
+function orbit(i,p,t){const q=bullet(p),dir=1,spin=(q-.5)*dir,m=media(i),cut=cutout(m),fast=Math.max(clamp(1-p/.2),clamp((p-.8)/.2)),way=p<.5?-1:1;
+ const src=layer(0,()=>{if(cut){cover(m,1.38,-spin*240,0,spin*.34);cover(cut,1.1+Math.abs(spin)*.12,spin*110,30,spin*.08)}else cover(m,1.38,-spin*200,0,spin*.34)});
+ rect(0,0,W,H,"#000");if(fast<=.04)return void(ctx.drawImage(src,0,0),atext(S.title,W/2,H*.84,W*.84,90,"#fff",t-.6,{mid:1,lines:2}));
+ for(let k=0;k<8;k++){ctx.save();ctx.globalAlpha=1/(k+1);ctx.translate(W/2,H/2);ctx.rotate((k-3.5)*.05*fast*way);ctx.scale(1+.12*fast,1+.12*fast);ctx.drawImage(src,-W/2,-H/2);ctx.restore()}}
+
+const NEW=HOOKS.map(([name,draw])=>[name,(i,p,t)=>{const e=p*D,hit=i?1-ease(e/.25):0;shot(i,1.04+.08*p+hit*.2);draw(t)}]);
+NEW.push(["4E Zoom 3D mode",zoom3d],["4E Rotation speed ramp",orbit]);
+const from=R.length;R.push(...NEW);const sec=SEC.reel.find(s=>s[0]=="4Editors");sec[1].unshift(...NEW.map((_,k)=>from+k));
+const rt=$("rtpls");NEW.forEach(([name],k)=>{const b=document.createElement("button");b.textContent=name;b.setAttribute("aria-pressed",S.rt==from+k);b.onclick=()=>{S.rt=from+k;[...rt.children].forEach(c=>c.setAttribute("aria-pressed",c===b));render();restart()};rt.append(b)});
+// les accroches peuvent aussi se poser sur n'importe quel modèle
+const base=FX.length,fxs=$("fxs");HOOKS.forEach(([name],k)=>{FX.push(name);const b=document.createElement("button");b.textContent=name;b.setAttribute("aria-pressed",S.fx==base+k);b.onclick=()=>{S.fx=base+k;[...fxs.children].forEach(c=>c.setAttribute("aria-pressed",c===b));render();restart()};fxs.append(b)});
+const before=effect;effect=function(t){const h=HOOKS[S.fx-base];if(h)h[1](t);else before(t)};
+// le détourage se prépare dès l'ajout des photos, et la création de la vidéo l'attend
+const uses=()=>S.mode=="reel"&&(S.rt==from+4||S.rt==from+5);
+const r0=render;render=function(){const out=r0.apply(this,arguments);if(uses())prepareCuts();return out};
+const click=$("export").onclick;$("export").onclick=async function(){if(uses()){msg("Préparation du détourage…");await prepareCuts()}return click.apply(this,arguments)};
+gallery();}
+</script>
 </body></html>
