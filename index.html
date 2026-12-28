@@ -2146,7 +2146,7 @@ function effect(t){if(S.fx==1){ctx.save();ctx.translate(-(t*977%256),-(t*613%256
 const rc=$("reel");let T0=0,playing=true,last=-1,recording=false,music=null;
 function setScene(i){if(i===last)return;last=i;photos.forEach(m=>{if(m.play){m.currentTime=0;m.play().catch(()=>{})}})}
 function frame(t){pal=PALS[S.p];[W,H]=RF[S.rfmt];if(rc.width!=W||rc.height!=H){rc.width=W;rc.height=H}ctx=rc.getContext("2d");const B=bounds();let i=0;while(i<B.length-2&&t>=B[i+1])i++;D=B[i+1]-B[i];const p=clamp((t-B[i])/D);setScene(i);ctx.save();
- R[S.rt][1](i,p,t);
+ (R[S.rt]||R[0])[1](i,p,t);
  if(S.hook&&t<.9){const k=Math.floor(t/.15);zoomed(k,0,0,W,H,1.45-.4*ease(t%.15/.15));if(k==5)rect(0,0,W,H,"#fff8eeaa")}
  effect(t);ctx.restore();$("bar").value=t/total()}
 function loop(now){if(S.mode=="reel"&&playing&&!recording){const t=(Math.max(0,now-T0)/1000)%total();frame(t);$("time").textContent=`${t.toFixed(1)} s / ${total().toFixed(1)} s`}requestAnimationFrame(loop)}
@@ -2877,7 +2877,7 @@ function cutout(m){if(!m||m.tagName=="VIDEO"||!(m.naturalWidth||m.width))return 
   const im=x.getImageData(0,0,out.width,out.height),d=im.data;let sure=0,soft=0;for(let p=3;p<d.length;p+=4){const a=d[p];if(a>230)sure++;else if(a>40)soft++;d[p]=a<120?0:a>210?255:(a-120)*2.83}x.putImageData(im,0,0);
   const part=sure/(out.width*out.height);if(part>.05&&part<.8&&soft<sure*.6)cuts.set(m,out)}).catch(()=>cuts.delete(m));return null}
 const media=i=>{if(photos.length)return photos[i%photos.length];const n=i+5*S.rt;return PICS[((n%PICS.length)+PICS.length)%PICS.length]};
-window.prepareCuts=()=>{photos.forEach(cutout);return queue};window.cutOf=cutout;
+window.prepareCuts=()=>{photos.forEach(cutout);return queue};window.cutOf=cutout;cutout.peek=m=>cuts.get(m);
 function cover(img,z,dx=0,dy=0,rot=0){const w=img.videoWidth||img.naturalWidth||img.width,h=img.videoHeight||img.naturalHeight||img.height,k=Math.max(W/w,H/h)*z;ctx.save();ctx.translate(W/2+dx,H/2+dy);ctx.rotate(rot);ctx.drawImage(img,-w*k/2,-h*k/2,w*k,h*k);ctx.restore()}
 // courbe « bullet » : départ rapide, ralenti au milieu, sortie rapide
 const bullet=p=>p<.22?.42*ease(p/.22):p<.78?.42+.16*(p-.22)/.56:.58+.42*Math.pow((p-.78)/.22,3);
@@ -2903,5 +2903,72 @@ const uses=()=>S.mode=="reel"&&(S.rt==from+4||S.rt==from+5);
 const r0=render;render=function(){const out=r0.apply(this,arguments);if(uses())prepareCuts();return out};
 const click=$("export").onclick;$("export").onclick=async function(){if(uses()){msg("Préparation du détourage…");await prepareCuts()}return click.apply(this,arguments)};
 gallery();}
+</script>
+<script>
+// Onglet LUTs : dix étalonnages cinéma (tables 3D calculées ici, appliquées aux photos et aux vidéos, pas au texte ni aux stickers)
+{const N=33,cl=v=>v<0?0:v>1?1:v;
+const mix=(a,b,k)=>a+(b-a)*k,sm=(a,b,x)=>{const t=cl((x-a)/(b-a));return t*t*(3-2*t)};
+const curve=(v,c)=>mix(v,v*v*(3-2*v),c);
+// o : exp, con (contraste), sat, black (noirs relevés), white, sh / hi (teinte des ombres / hautes lumières), gam [r,v,b]
+function grade(o){return(r,g,b)=>{let c=[r,g,b].map(v=>cl(v*(o.exp||1)));let l=.2126*c[0]+.7152*c[1]+.0722*c[2];
+ if(o.bleach){const ov=v=>l<.5?2*v*l:1-2*(1-v)*(1-l);c=c.map(v=>mix(v,ov(v),o.bleach))}
+ if(o.mono){const m=cl(c[0]*o.mono[0]+c[1]*o.mono[1]+c[2]*o.mono[2]);c=[m,m,m]}
+ c=c.map(v=>curve(v,o.con||0));l=.2126*c[0]+.7152*c[1]+.0722*c[2];
+ c=c.map(v=>cl(l+(v-l)*(o.sat==null?1:o.sat)));
+ if(o.teal){const skin=sm(.02,.25,c[0]-c[2])*sm(-.05,.15,c[0]-c[1]);c=[c[0]+(skin*.07-(1-skin)*.08)*o.teal,c[1]+(1-skin)*.015*o.teal,c[2]+((1-skin)*.08-skin*.07)*o.teal]}
+ const s=1-sm(0,.6,l),h=sm(.4,1,l),sh=o.sh||[0,0,0],hi=o.hi||[0,0,0];c=c.map((v,i)=>cl(v+sh[i]*s+hi[i]*h));
+ if(o.gam)c=c.map((v,i)=>Math.pow(v,o.gam[i]));
+ const k=o.black||0,w=o.white==null?1:o.white;return c.map(v=>k+v*(w-k))}}
+const LUTS=[
+["Blockbuster",{con:.45,sat:1.08,teal:1.15,sh:[-.04,.01,.06],hi:[.05,.015,-.04]}],
+["Pellicule dorée",{con:.3,sat:.96,black:.035,white:.97,sh:[.015,.01,-.02],hi:[.07,.035,-.05],gam:[.95,.99,1.08]}],
+["Noir & blanc 35",{mono:[.36,.52,.12],con:.6,black:.02,white:.98,gam:[1.04,1.04,1.04]}],
+["Argent brûlé",{bleach:.75,sat:.45,con:.2,sh:[-.01,0,.015],hi:[.01,.005,-.01]}],
+["Néon nocturne",{exp:.95,con:.35,sat:1.25,sh:[.03,-.04,.11],hi:[.08,-.035,.06],gam:[1.04,1.1,.94]}],
+["Code vert",{con:.4,sat:.6,sh:[-.04,.035,-.02],hi:[-.03,.04,-.05],gam:[1.14,.93,1.16]}],
+["Désert",{con:.25,sat:.8,black:.04,sh:[.04,.005,-.04],hi:[.09,.04,-.08],gam:[.93,1,1.14]}],
+["Hiver nordique",{con:.2,sat:.68,black:.045,white:.98,sh:[-.035,0,.05],hi:[-.03,.005,.04],gam:[1.08,1,.92]}],
+["Rétro 70",{con:.05,sat:.82,black:.11,white:.93,sh:[.02,.025,-.01],hi:[.06,.02,-.07],gam:[.96,1,1.05]}],
+["Heure magique",{exp:1.05,con:.2,sat:1.15,sh:[.035,-.015,.04],hi:[.1,.02,-.06],gam:[.9,1.02,1.08]}]];
+// moteur WebGL
+const gc=document.createElement("canvas"),gl=gc.getContext("webgl");let prog,uS,tex,lutTex=[];
+if(gl){const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);return s};prog=gl.createProgram();
+ gl.attachShader(prog,sh(gl.VERTEX_SHADER,"attribute vec2 p;varying vec2 u;void main(){u=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}"));
+ gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,"precision highp float;varying vec2 u;uniform sampler2D t,l;uniform float k;vec3 sl(vec3 c,float z){return texture2D(l,vec2((z*33.+c.r*32.+.5)/1089.,(c.g*32.+.5)/33.)).rgb;}void main(){vec4 p=texture2D(t,u);vec3 c=p.rgb;float b=c.b*32.,z=floor(b);vec3 g=mix(sl(c,z),sl(c,min(z+1.,32.)),b-z);gl_FragColor=vec4(mix(c,g,k)*p.a,p.a);}"));
+ gl.linkProgram(prog);gl.useProgram(prog);const q=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,q);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(prog,"p");gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+ gl.uniform1i(gl.getUniformLocation(prog,"t"),0);gl.uniform1i(gl.getUniformLocation(prog,"l"),1);uS=gl.getUniformLocation(prog,"k");tex=gl.createTexture()}
+const params=t=>{gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)};
+function table(n){if(lutTex[n])return lutTex[n];const f=grade(LUTS[n][1]),d=new Uint8Array(N*N*N*4);for(let b=0;b<N;b++)for(let g=0;g<N;g++)for(let r=0;r<N;r++){const c=f(r/32,g/32,b/32),p=(g*N*N+b*N+r)*4;d[p]=c[0]*255+.5;d[p+1]=c[1]*255+.5;d[p+2]=c[2]*255+.5;d[p+3]=255}
+ const t=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,N*N,N,0,gl.RGBA,gl.UNSIGNED_BYTE,d);params();return lutTex[n]=t}
+function apply(src,n,k,max=1920){const w0=src.videoWidth||src.naturalWidth||src.width,h0=src.videoHeight||src.naturalHeight||src.height;if(!w0)return null;const s=Math.min(1,max/Math.max(w0,h0)),w=Math.round(w0*s),h=Math.round(h0*s);if(gc.width!=w||gc.height!=h){gc.width=w;gc.height=h}gl.viewport(0,0,w,h);
+ const t=table(n);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,t);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);params();gl.uniform1f(uS,k);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);return{gc,w,h,w0,h0}}
+// photos : gardées en cache ; vidéos : recalculées à chaque image
+const cache=new WeakMap();
+function graded(m){const video=m.tagName=="VIDEO",key=S.lut+":"+S.lutk;if(!video){const c=cache.get(m);if(c&&c.key==key)return c.out}
+ const w=m.videoWidth||m.naturalWidth||m.width,h=m.videoHeight||m.naturalHeight||m.height;const r=w&&apply(m,S.lut,S.lutk,4096);if(!r)return null;
+ const out=(cache.get(m)||{}).out||document.createElement("canvas");if(out.width!=w||out.height!=h){out.width=w;out.height=h}const x=out.getContext("2d");x.clearRect(0,0,w,h);x.drawImage(gc,0,0,w,h);cache.set(m,{key:video?"":key,out});return out}
+function sources(){const set=new Set([...photos,...PICS]);if(window.cutOf)photos.concat(PICS).forEach(m=>{const c=cutOf.peek?cutOf.peek(m):null;if(c)set.add(c)});return set}
+function withLut(fn,self,args){if(!gl||!(S.lut>=0)||!LUTS[S.lut])return fn.apply(self,args);const P=CanvasRenderingContext2D.prototype,prev=P.drawImage,set=sources();
+ P.drawImage=function(im,...rest){if(set.has(im)){if(im.tagName=="VIDEO")prev.call(this,im,0,0,0,0);const g=graded(im);if(g)return prev.call(this,g,...rest)}return prev.call(this,im,...rest)};
+ try{return fn.apply(self,args)}finally{P.drawImage=prev}}
+if(!(S.lut>=0))S.lut=-1;if(!(S.lutk>=0))S.lutk=1;
+const f0=frame;frame=function(...a){return withLut(f0,this,a)};
+// onglet
+const panel=document.createElement("div");panel.dataset.p="luts";panel.hidden=true;
+panel.innerHTML=gl?'<div id="lutgrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:10px"></div><label style="display:flex;gap:10px;align-items:center;margin-top:14px">Intensité <input type="range" id="lutk" min="0" max="1" step="0.05" style="flex:1"></label>':"<p>Cet appareil ne permet pas d'appliquer les LUTs.</p>";
+$("panel").append(panel);
+const nav=document.querySelector("nav"),btn=document.createElement("button");btn.dataset.tool="luts";btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 3v18M12 7l7 2M12 12h9M12 17l7-2"/></svg>LUTs';
+nav.querySelector('[data-tool="style"]').after(btn);nav.style.overflowX="auto";[...nav.children].forEach(b=>{b.style.minWidth="0";b.style.flex="1 0 46px";b.style.paddingLeft=b.style.paddingRight="0";b.style.fontSize="10px"});
+TITLES.luts="LUTs cinéma";btn.onclick=()=>openTool($("editor").dataset.open=="luts"?"":"luts");
+const redraw=()=>{try{localStorage.setItem("atelier",JSON.stringify(S))}catch(e){}if(S.mode=="img")render();else if(!playing&&!recording)frame(Math.max(0,Math.min(1.5,total()-.1)));press()};
+const press=()=>{panel.querySelectorAll("[data-lut]").forEach(b=>{const on=+b.dataset.lut==S.lut;b.setAttribute("aria-pressed",on);b.firstChild.style.outline=on?"3px solid #b96142":"none"})};
+function cards(){const g=$("lutgrid");if(!g)return;const n=S.mode=="reel"?S.rt:S.t,src=photos[0]||PICS[((n*5)%PICS.length+PICS.length)%PICS.length],w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height;
+ g.replaceChildren(...[["Original"],...LUTS].map(([name],i)=>{const b=document.createElement("button"),c=document.createElement("canvas"),t=document.createElement("span"),id=i-1;b.dataset.lut=id;b.style.cssText="padding:0;border:0;background:none;display:flex;flex-direction:column;gap:4px;font-size:12px;color:inherit;align-items:center";c.width=172;c.height=216;c.style.cssText="width:100%;border-radius:10px";t.textContent=name;
+  if(w){const x=c.getContext("2d"),k=Math.max(172/w,216/h),r=id<0?null:apply(src,id,1,480),img=r?r.gc:src,iw=r?r.w:w,ih=r?r.h:h,s=k*w/iw;x.drawImage(img,(172-iw*s)/2,(216-ih*s)/2,iw*s,ih*s)}
+  b.append(c,t);b.onclick=()=>{if(recording)return;S.lut=id;redraw()};return b}));press();$("lutk").value=S.lutk}
+if(gl)$("lutk").oninput=e=>{S.lutk=+e.target.value;redraw()};
+const o0=openTool;openTool=function(k){o0.apply(this,arguments);if(k=="luts")cards()};
+const r0=render;render=function(...a){const out=withLut(r0,this,a);if($("editor").dataset.open=="luts")press();return out};
+window.LUTNAMES=LUTS.map(l=>l[0]);}
 </script>
 </body></html>
