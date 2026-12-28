@@ -2764,4 +2764,25 @@ shape=key=>{const x=typeof key=="string"&&/^a0stamp(\d+)$/.exec(key);if(!x)retur
   b.onclick=()=>stampImg[i][0].decode().catch(()=>{}).then(()=>add("a0stamp"+i));return b});
  const show=tab.onclick;tab.onclick=()=>{show();grid.append(...cards)}}
 </script>
+<script>
+// Vidéos : échec immédiat si le navigateur ne sait pas lire le format, puis conversion automatique en MP4 (H.264)
+function openVideo(f){return new Promise((ok,no)=>{const v=document.createElement("video");v.muted=v.defaultMuted=true;v.loop=true;v.playsInline=true;v.autoplay=true;for(const a of["muted","playsinline","webkit-playsinline","autoplay"])v.setAttribute(a,"");v.preload="auto";v.style.cssText="position:fixed;width:2px;height:2px;opacity:.01;left:0;bottom:0;pointer-events:none";
+ const t0=Date.now(),done=good=>{clearInterval(iv);if(good){v.play().catch(()=>{});ok(v)}else{v.remove();no()}};
+ const iv=setInterval(()=>{const age=Date.now()-t0;if(v.videoWidth&&v.readyState>=2)done(true);else if(!v.videoWidth&&v.readyState>=1&&age>1500)done(false);else if(age>20000)done(!!v.videoWidth);else if(v.videoWidth&&age>1500&&v.currentTime===0)v.currentTime=.05},100);
+ v.onerror=()=>done(false);document.body.append(v);v.src=URL.createObjectURL(f);v.load();v.play().catch(()=>{})})}
+let ffm=null;const converted=new Map();
+async function engine(){if(ffm)return ffm;
+ if(!window.FFmpegWASM)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="ff/ffmpeg.js";s.onload=ok;s.onerror=no;document.head.append(s)});
+ const e=new FFmpegWASM.FFmpeg(),url=n=>new URL("ff/"+n,location.href).href;
+ await e.load({coreURL:url("ffmpeg-core.js"),wasmURL:url("ffmpeg-core.wasm")});return ffm=e}
+async function convert(f){msg("Préparation de la vidéo (conversion, garde la page ouverte)…");const e=await engine();
+ let dur=0;const onlog=({message})=>{const d=message.match(/Duration: (\d+):(\d+):([\d.]+)/);if(d)dur=Math.min(30,+d[1]*3600+ +d[2]*60+ +d[3]);
+  const t=message.match(/time=(\d+):(\d+):([\d.]+)/);if(t&&dur)msg(`Préparation de la vidéo : ${Math.min(99,Math.round((+t[1]*3600+ +t[2]*60+ +t[3])/dur*100))} % (garde la page ouverte)`)};
+ e.on("log",onlog);
+ try{await e.writeFile("in",new Uint8Array(await f.arrayBuffer()));
+  const code=await e.exec(["-i","in","-t","30","-vf","scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=30","-c:v","libx264","-preset","ultrafast","-crf","23","-pix_fmt","yuv420p","-an","out.mp4"]);
+  if(code)throw new Error("conversion");const d=await e.readFile("out.mp4");return new Blob([d],{type:"video/mp4"})}
+ finally{e.off("log",onlog);for(const n of["in","out.mp4"])await e.deleteFile(n).catch(()=>{})}}
+loadVideo=async function(f){try{return await openVideo(converted.get(f)||f)}catch(x){if(converted.has(f))throw x;const b=await convert(f);converted.set(f,b);return await openVideo(b)}};
+</script>
 </body></html>
