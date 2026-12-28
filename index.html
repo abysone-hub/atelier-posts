@@ -2785,4 +2785,57 @@ async function convert(f){msg("Préparation de la vidéo (conversion, garde la p
  finally{e.off("log",onlog);for(const n of["in","out.mp4"])await e.deleteFile(n).catch(()=>{})}}
 loadVideo=async function(f){try{return await openVideo(converted.get(f)||f)}catch(x){if(converted.has(f))throw x;const b=await convert(f);converted.set(f,b);return await openVideo(b)}};
 </script>
+<script>
+// Section 4Editors : versions maison des grandes familles d'effets (transitions, LUTs, overlays, textures, motion design, titres)
+{const bufs=[];
+const layer=(n,fn)=>{const c=bufs[n]||(bufs[n]=document.createElement("canvas"));if(c.width!=W||c.height!=H){c.width=W;c.height=H}const keep=ctx;ctx=c.getContext("2d");ctx.clearRect(0,0,W,H);ctx.save();try{fn()}finally{ctx.restore();ctx=keep}return c};
+const rnd=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
+const shot=(i,z=1.04,dx=0)=>zoomed(i,0,0,W,H,z,dx);
+const blend=(mode,color,a=1)=>{ctx.save();ctx.globalCompositeOperation=mode;ctx.globalAlpha=a;rect(0,0,W,H,color);ctx.restore()};
+// séparation rouge / bleu
+function split(src,off){const tint=(n,col)=>layer(n,()=>{ctx.drawImage(src,0,0);ctx.globalCompositeOperation="multiply";rect(0,0,W,H,col)});const r=tint(2,"#f00"),g=tint(3,"#0f0"),b=tint(4,"#00f");
+ rect(0,0,W,H,"#000");ctx.save();ctx.globalCompositeOperation="lighter";ctx.drawImage(r,-off,0);ctx.drawImage(g,0,0);ctx.drawImage(b,off,0);ctx.restore()}
+function glitch(src,force,seed){if(force<=.02)return ctx.drawImage(src,0,0);split(src,force*46);for(let k=0;k<9;k++){const y=rnd(seed+k)*H,h=12+rnd(seed+k*3)*110,dx=(rnd(seed+k*7)-.5)*220*force;ctx.drawImage(src,0,y,W,Math.min(h,H-y),dx,y,W,Math.min(h,H-y))}}
+function grain(t,a=1){ctx.save();ctx.globalAlpha=a;ctx.translate(-(Math.floor(t*24)*97%256),-(Math.floor(t*24)*61%256));ctx.fillStyle=ctx.createPattern(noise,"repeat");ctx.fillRect(0,0,W+256,H+256);ctx.restore()}
+function vhs(t){for(let y=0;y<H;y+=8)rect(0,y,W,3,"#00000030");const y=(t*H*.23)%(H*1.3)-H*.15;ctx.save();ctx.globalCompositeOperation="screen";rect(0,y,W,46,"#ffffff30");rect(0,y+62,W,10,"#8ff4");ctx.restore();grain(t,.9);
+ ctx.save();ctx.font='700 46px monospace';ctx.fillStyle="#f4f4f4";ctx.shadowColor="#000";ctx.shadowOffsetX=4;ctx.shadowOffsetY=4;ctx.textAlign="left";ctx.fillText("PLAY ▶",64,110);ctx.fillText("SP  00:00:"+String(Math.floor(t)).padStart(2,"0")+":"+String(Math.floor(t*30)%30).padStart(2,"0"),64,H-80);ctx.restore()}
+function leak(t,power){ctx.save();ctx.globalCompositeOperation="screen";[["#ff6a1f",.0,1],["#ffc46b",2.1,.7],["#ff2f63",4.2,.55]].forEach(([c,ph,a])=>{const x=W*(.5+.65*Math.sin(t*1.1+ph)),y=H*(.35+.35*Math.cos(t*.8+ph)),g=ctx.createRadialGradient(x,y,0,x,y,W*.95);g.addColorStop(0,c);g.addColorStop(1,c+"00");ctx.globalAlpha=clamp(a*power);ctx.fillStyle=g;ctx.fillRect(0,0,W,H)});ctx.restore()}
+function film(t){const f=Math.floor(t*18);blend("soft-light","#b9822f",.55);for(let k=0;k<3;k++)if(rnd(f+k*9)>.35)rect(rnd(f*3+k)*W,0,1+rnd(f+k)*3,H,"#fff5");for(let k=0;k<26;k++){ctx.fillStyle=rnd(f+k*5)>.5?"#000a":"#fff9";ctx.beginPath();ctx.arc(rnd(f*7+k)*W,rnd(f*11+k*2)*H,1+rnd(f+k*13)*6,0,7);ctx.fill()}
+ grain(t);const g=ctx.createRadialGradient(W/2,H/2,H*.22,W/2,H/2,H*.66);g.addColorStop(0,"#0000");g.addColorStop(1,"#120800cc");rect(0,0,W,H,g);blend("source-over",rnd(f)>.5?"#fff":"#000",.04*rnd(f+2))}
+function teal(){blend("soft-light","#0b8fa8",.9);blend("overlay","#ff8a2a",.28);blend("multiply","#dfeef2",.5)}
+const big=(s,x,y,px,color,max,spacing=0)=>{ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.letterSpacing=spacing+"px";ctx.font=`800 ${px}px "DM Sans",sans-serif`;const w=ctx.measureText(s).width;if(w>max)ctx.font=`800 ${px*max/w}px "DM Sans",sans-serif`;ctx.fillStyle=color;ctx.fillText(s,x,y);ctx.restore()};
+const line=i=>{const c=items();return c.length?c[i%c.length]:S.sub};
+
+const NEW=[
+["4E Glitch RGB",(i,p,t)=>{const e=p*D,s=D-e,cut=Math.max(i?1-e/.35:0,1-s/.18,0),tick=rnd(Math.floor(t*12))>.86?.25:0,j=Math.floor(t*14);const src=layer(0,()=>shot(i,1.06+.1*p));glitch(src,Math.max(cut,tick),j*13);
+ if(S.title&&t<D*1.6){const txt=layer(1,()=>big(S.title.toUpperCase(),W/2,H*.5,130,"#fff",W*.86));ctx.save();ctx.globalCompositeOperation="screen";const o=6+30*Math.max(cut,tick);ctx.drawImage(txt,-o,0);ctx.drawImage(txt,o,0);ctx.restore();ctx.drawImage(txt,0,0)}}],
+["4E Cassette VHS",(i,p,t)=>{const src=layer(0,()=>shot(i,1.08,Math.sin(t*23)*3));split(src,9+(p*D<.25?40:0));blend("screen","#2a1b3d",.45);vhs(t);atext(S.title,W/2,H*.78,W*.84,88,"#fff",t-.2,{mid:1,lines:2})}],
+["4E Fuite de lumière",(i,p,t)=>{const e=p*D,a=i?ease(e/.6):1;if(a<1)shot(i-1,1.14);ctx.save();ctx.globalAlpha=a;shot(i,1.14-.09*p);ctx.restore();const s=D-e,flash=Math.max(i?1-e/.5:0,1-s/.35,0);leak(t,.45+flash*.8);if(flash>.5)blend("screen","#fff1d8",(flash-.5)*1.2);atext(S.title,W/2,H*.8,W*.84,92,"#fff8ee",t-.3,{mid:1,lines:2});atext(line(i),W/2,H*.9,W*.8,46,"#fff8ee",e-.2,{mid:1,body:1,lines:1})}],
+["4E Film 35 mm",(i,p,t)=>{const f=Math.floor(t*18),jx=(rnd(f)-.5)*9,jy=(rnd(f+4)-.5)*9;rect(0,0,W,H,"#0b0806");zoomed(i,70+jx,40+jy,W-140,H-80,1.05+.07*p);film(t);rect(0,0,58,H,"#0b0806");rect(W-58,0,58,H,"#0b0806");for(let y=-((t*240)%110);y<H;y+=110){rect(14,y,30,54,"#d9c7a6");rect(W-44,y,30,54,"#d9c7a6")}atext(S.title,W/2,H*.83,W*.72,82,"#f6e7c8",t-.4,{mid:1,lines:2})}],
+["4E Zoom punch",(i,p,t)=>{const e=p*D,hit=i?1-ease(e/.32):0,out=clamp(1-(D-e)/.2),z=1.03+.06*p+hit*.55+out*out*.6,blur=Math.max(hit,out);const src=layer(0,()=>shot(i,z));ctx.drawImage(src,0,0);
+ if(blur>.03)for(let k=1;k<=6;k++){const s=1+k*.045*blur;ctx.save();ctx.globalAlpha=.3;ctx.translate(W/2,H/2);ctx.scale(s,s);ctx.drawImage(src,-W/2,-H/2);ctx.restore()}
+ const word=line(i),b=back(e/.35);if(word&&b>0){ctx.save();ctx.translate(W/2,H*.72);ctx.scale(b,b);ctx.shadowColor="#000b";ctx.shadowBlur=30;big(word.toUpperCase(),0,0,100,"#fff",W*.86);ctx.restore()}}],
+["4E Whip pan",(i,p,t)=>{const e=p*D,T=.22,into=i?clamp(1-e/T):0,out=clamp(1-(D-e)/T),m=Math.max(into,out),dir=i%2?1:-1,off=(into*into-out*out)*W*dir*(into>out?1:(i%2?-1:1));
+ const src=layer(0,()=>shot(i,1.1));rect(0,0,W,H,"#000");const n=m>.02?9:1;for(let k=0;k<n;k++){ctx.save();ctx.globalAlpha=1/(k+1);const x=off+(k-n/2)*m*46;ctx.drawImage(src,x,0);ctx.drawImage(src,x-W,0);ctx.drawImage(src,x+W,0);ctx.restore()}
+ atext(S.title,W/2,H*.13,W*.84,92,"#fff",t-.2,{lines:2});atext(line(i),W/2,H*.87,W*.8,48,"#fff",e-.25,{mid:1,body:1,lines:1})}],
+["4E LUT Teal & Orange",(i,p,t)=>{shot(i,1.04+.08*p);const x=i?W:W*ease((t-.5)/1.2);ctx.save();ctx.beginPath();ctx.rect(0,0,x,H);ctx.clip();teal();ctx.restore();if(x<W){rect(x-4,0,8,H,"#fff");big("APRÈS",Math.max(130,x/2),H*.08,48,"#fff",W*.3);big("AVANT",Math.min(W-130,x+(W-x)/2),H*.08,48,"#fff",W*.3)}rect(0,0,W,H*.035,"#000");rect(0,H*.965,W,H*.035,"#000");atext(S.title,W/2,H*.82,W*.84,88,"#fff",t-1.4,{mid:1,lines:2})}],
+["4E Lower third",(i,p,t)=>{const e=p*D;shot(i,1.02+.09*p);const a=ease((e-.1)/.45)*ease((D-e)/.3),b=ease((e-.3)/.45)*ease((D-e)/.3),y=H*.76;rect(70,y,12,190*a,pal[0]);ctx.save();ctx.beginPath();ctx.rect(96,y,(W-190)*a,110);ctx.clip();rect(96,y,W-190,104,"#ffffffee");ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillStyle="#111";ctx.font='800 58px "DM Sans",sans-serif';ctx.fillText(line(i)||S.title,124,y+54,W-240);ctx.restore();
+ ctx.save();ctx.beginPath();ctx.rect(96,y+114,(W-300)*b,76);ctx.clip();rect(96,y+114,W-300,70,"#111111dd");ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillStyle="#fff";ctx.font='500 36px "DM Sans",sans-serif';ctx.fillText((S.sign||S.title||"").toUpperCase(),124,y+150,W-350);ctx.restore()}],
+["4E Cartes 3D",(i,p,t)=>{const e=p*D,a=i?clamp(e/.6):1,turn=ease(a),k=turn<.5?i-1:i,c=Math.abs(Math.cos(turn*Math.PI)),card=layer(0,()=>zoomed(Math.max(0,k),0,0,W,H,1.04));const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#1b1030");g.addColorStop(1,"#06040c");rect(0,0,W,H,g);
+ const cw=W*.8,ch=H*.68,n=48,lean=Math.sin(turn*Math.PI)*.16*(turn<.5?1:-1),float=Math.sin(t*1.6)*12;ctx.save();ctx.shadowColor="#000";ctx.shadowBlur=90;ctx.shadowOffsetY=40;rect(W/2-cw*c/2,H*.46-ch/2+float,cw*c,ch,"#000");ctx.restore();
+ for(let s=0;s<n;s++){const u=s/n,h=ch*(1+lean*(u-.5)*2),x=W/2+(u-.5)*cw*c;ctx.drawImage(card,u*W,0,W/n,H,x,H*.46-h/2+float,cw*c/n+1.5,h)}atext(S.title,W/2,H*.89,W*.86,82,"#fff",t-.3,{mid:1,lines:2})}],
+["4E Titre cinéma",(i,p,t)=>{const word=(S.title||"TON TITRE").toUpperCase().split(" "),open=ease((t-D*.9)/.8);shot(i,1.05+.1*p);
+ if(open<1){const mask=layer(0,()=>{rect(0,0,W,H,"#050505");ctx.globalCompositeOperation="destination-out";const z=1+open*7+t*.03;ctx.translate(W/2,H/2);ctx.scale(z,z);word.slice(0,4).forEach((w,k,l)=>big(w,0,(k-(l.length-1)/2)*240,260,"#000",W*.9))});ctx.save();ctx.globalAlpha=1-clamp((open-.7)/.3);ctx.drawImage(mask,0,0);ctx.restore()}
+ else{rect(0,0,W,H*.09,"#000");rect(0,H*.91,W,H*.09,"#000");const k=ease((t-D*.9-.8)/1.2);big((line(i)||"").toUpperCase(),W/2,H*.84,46,"#fff",W*.86,6+14*k)}}]];
+
+const from=R.length;R.push(...NEW);
+SEC.reel.unshift(["4Editors",NEW.map((_,k)=>from+k)]);
+const box=$("rtpls");NEW.forEach(([name],k)=>{const b=document.createElement("button");b.textContent=name;b.setAttribute("aria-pressed",S.rt==from+k);b.onclick=()=>{S.rt=from+k;[...box.children].forEach(c=>c.setAttribute("aria-pressed",c===b));render();restart()};box.append(b)});
+// quatre effets à poser sur n'importe quel modèle (panneau Animation)
+const MINE=[["4E VHS",t=>vhs(t)],["4E Lumière",t=>leak(t,.7)],["4E Pellicule",t=>film(t)],["4E Glitch",t=>{if(rnd(Math.floor(t*8))<.72)return;const copy=layer(5,()=>ctx.drawImage(rc,0,0,W,H));glitch(copy,.7,Math.floor(t*14)*13)}]];
+const base=FX.length,fxs=$("fxs");MINE.forEach(([name],k)=>{FX.push(name);const b=document.createElement("button");b.textContent=name;b.setAttribute("aria-pressed",S.fx==base+k);b.onclick=()=>{S.fx=base+k;[...fxs.children].forEach(c=>c.setAttribute("aria-pressed",c===b));render();restart()};fxs.append(b)});
+const before=effect;effect=function(t){const m=MINE[S.fx-base];if(m)m[1](t);else before(t)};
+const g4=gallery;gallery=function(){g4();$("grid").querySelectorAll("h2").forEach(h=>{if(h.firstChild.textContent=="4Editors")h.querySelector("small").textContent="Inspiré des effets de Four Editors"})};
+gallery();}
+</script>
 </body></html>
